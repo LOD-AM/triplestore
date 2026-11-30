@@ -7,7 +7,8 @@
 # A local stand-in repository replaces LOD-AM/analyses, its checks are files (LODAM_ANALYSES_API=file://…)
 # and the result files come from a local folder (LODAM_ANALYSES_RAW=file://…). The run records are small
 # fictional ones. Checks:
-#   1. first load: runs/ only, the graph's description names the commit, the run's result file is in live/
+#   1. first load: runs/ only, the graph's description names the commit; live/ keeps runs/, the result file and a
+#      manifest of both; the website hand-over is called (stubbed here; tested by test_publish_website.sh)
 #   2. the same runs/ again, and a commit that changes only README.md: nothing to do
 #   3. a run whose result file can't be fetched (its tag was never pushed): rejected, graph unchanged
 #   4. a failed check: FAIL, graph unchanged
@@ -21,7 +22,9 @@ FUSEKI_URL="${FUSEKI_URL:-http://localhost:3030}"
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 chmod 755 "$T"   # riot runs in the Fuseki image as UID 9008 (scripts/riot.sh)
 export LODAM_ANALYSES_REPO=$T/analyses.git LODAM_ANALYSES_API=file://$T/api LODAM_ANALYSES_RAW=file://$T/raw \
-  LODAM_ANALYSES_RELEASES=$T/releases LODAM_LOCK=$T/lock
+  LODAM_ANALYSES_RELEASES=$T/releases LODAM_LOCK=$T/lock LODAM_PUBLISH_WEBSITE=$T/publish-stub
+printf '#!/bin/sh\necho called >> %s/published\n' "$T" > "$T/publish-stub"; chmod +x "$T/publish-stub"
+published() { cat "$T/published" 2>/dev/null | grep -c . || true; }
 GRAPH=https://lod-am.net/graph/analyses
 q() { curl -sS -G -H "Accept: text/csv" --data-urlencode "query=$1" "$FUSEKI_URL/LOD-AM/sparql" | tail -n +2 | tr -d '\r'; }
 gcount() { q "SELECT (COUNT(*) AS ?n) WHERE { GRAPH <$GRAPH> { ?s ?p ?o } }"; }
@@ -60,10 +63,22 @@ upd || fail "1: first load"
   || fail "1: description does not name the commit"
 [ -s "$T/releases/live/results/run-$U1/results/test/summary.csv" ] || fail "1: result file not in live/results/"
 [ "$(cat "$T/releases/live/commit")" = "$c1" ] || fail "1: live/commit"
-echo "ok 1 first load: runs/ ($n1 triples), description names the commit, result file in live/"
+python3 - "$T/releases/live" "$c1" <<'PY' || fail "1: live/manifest.json"
+import hashlib, json, sys
+from pathlib import Path
+d = Path(sys.argv[1]); m = json.loads((d / "manifest.json").read_text())
+names = [f["file"] for f in m["files"]]
+assert m["commit"] == sys.argv[2], m["commit"]
+assert any(n.startswith("runs/") and n.endswith(".ttl") for n in names) and any(n.startswith("results/run-") for n in names), names
+assert not any(n.endswith("README.md") for n in names), names
+assert all(hashlib.sha256((d / f["file"]).read_bytes()).hexdigest() == f["sha256"] for f in m["files"])
+PY
+[ "$(published)" = 1 ] || fail "1: website hand-over not called once ($(published))"
+echo "ok 1 first load: runs/ ($n1 triples), description names the commit; live/ has runs, result file, manifest; hand-over called"
 
 # 2. unchanged runs/; a commit outside runs/
 upd && grep -q "already live" "$T/out" || fail "2: same runs/ not skipped"
+[ "$(published)" = 2 ] || fail "2: unchanged runs/ must still retry the hand-over ($(published))"
 echo "more" >> "$T/work/README.md"; c2=$(gc readme-only); checks "$c2" completed '"success"'
 upd && grep -q "already live" "$T/out" || fail "2: README-only commit not skipped"
 echo "ok 2 same runs/ and a commit outside runs/: nothing to do"
@@ -88,5 +103,6 @@ upd || fail "5: new runs"
 upd --rollback || fail "5: rollback"
 [ "$(gcount)" = "$n1" ] && [ "$(cat "$T/releases/live/commit")" = "$c1" ] || fail "5: rollback ($(gcount))"
 [ ! -e "$T/releases/live/results/run-$U3" ] || fail "5: rollback kept the newer result files in live/"
+grep -q "test-$U3" "$T/releases/live/manifest.json" && fail "5: rollback kept the newer run in live/manifest.json"
 echo "ok 5 new runs replace the graph; --rollback brings the previous one back, with its result files"
 echo "all update_analyses tests passed"
