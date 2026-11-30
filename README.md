@@ -92,7 +92,7 @@ The repository includes a minimal `fuseki-config/assembler.ttl` that:
 - Uses TDB1 dataset type (`tdb:DatasetTDB`) compatible with secoresearch/fuseki image
 - Stores data at `/fuseki-base/databases/tdb`
 - Enables **Graph Store Protocol (GSP)** for data upload/edit in the UI
-- Sets the **query timeout** and the **text index** (both below)
+- Sets the **query timeout** and the **text index** (both below), and switches **SERVICE** off
 - **Excludes reasoning** (no RDFS/OWL inference)
 
 > **Important**: When using bind mounts for configuration, manually edit `assembler.ttl` to enable endpoints rather than using environment variables (due to permission restrictions).
@@ -114,6 +114,15 @@ The value is `ja:context` on the `:text` dataset in `assembler.ttl`. The image's
 `/fuseki-base/config.ttl`, which Fuseki 6.2.0, as the image starts it, never
 reads (checked with the 6.2.0 jar, 2026-11-21). `ja:context` on the
 `fuseki:Service` has no effect either. CI checks that a slow query is cut off.
+
+## SERVICE off
+
+Federated queries (`SERVICE <url> { … }`) are **switched off** (owner, 2026-11-30, LOD-AM/planning#36):
+on a public endpoint they let anyone make the server fetch any URL, also addresses in the home network.
+Fuseki answers `422 SERVICE execution disabled`. The setting is `arq:httpServiceAllowed false` next to the
+timeout on the `:text` dataset (Jena 6.3.0 and later; Jena 7 will make it the default). None of LOD-AM's
+queries use SERVICE; anyone can still federate from their own client. `scripts/smoke_test.sh` checks it,
+locally and with `--public`; its probe names a `.invalid` host, so it never makes the server fetch anything.
 
 ## Text search
 

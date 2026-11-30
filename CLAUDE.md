@@ -18,8 +18,9 @@ Public name `triple.lod-am.net`, behind the owner's Nginx Proxy Manager. Queryin
   **Named graphs only** with `tdb:unionDefaultGraph true` (owner, 2026-11-22, planning#7): `…/graph/knowledge-graph`
   (`update_kg.sh`: knowledge-graph `data/` only, no `examples/`, owner 2026-11-22) and `…/graph/published` (`update_published.sh`); queries without FROM see both; never load `?default`.
   Wrapped in a `text:TextDataset` (Lucene label index at `/fuseki-base/databases/lucene`, planning#31) that also
-  carries the query timeout `10000,120000` (planning#30). The timeout must stay on that dataset: the image's
-  `QUERY_TIMEOUT`/`config.ttl` and `ja:context` on the service have no effect (tested with the 6.2.0 jar).
+  carries the query timeout `10000,120000` (planning#30) and `arq:httpServiceAllowed false` (SERVICE off, owner
+  2026-11-30, planning#36; Jena ≥ 6.3.0). Both must stay on that dataset: the image's
+  `QUERY_TIMEOUT`/`config.ttl` and `ja:context` on the service have no effect (tested with the 6.2.0 and 6.3.0 jars).
 - `shiro.ini`: access control (versioned, no secrets). Mounted at `/jena-fuseki/shiro.ini` (the image's template);
   the entrypoint copies it to `/fuseki-base/shiro.ini` and rewrites the `admin=` line. Keep that line as `admin=...` with no spaces.
   Query endpoints are public; `/LOD-AM/data`, `/LOD-AM` and `/$/**` need the admin login.
@@ -102,6 +103,9 @@ running server are only verified once the owner has deployed them
   Fuseki log (LOD-AM/website#57). Since 2026-11-26 the proxy passes only the query endpoints (see the top;
   `scripts/smoke_test.sh --public`); no rate limit (owner, planning#36).
 - Dependabot PRs: check the Jena release notes (TDB1) and let CI pass.
+- Fuseki 6.3.0 + SERVICE off (planning#36, 2026-11-30): tested with the 6.3.0 jar and this assembler (smoke test, timeout,
+  422 for SERVICE). Live only once the owner has run `sudo docker compose up -d --force-recreate fuseki`; then
+  `scripts/smoke_test.sh` on the server and `--public` (SERVICE: 422; before, the live 6.2.0 answered 502).
 - Base IRI on w3id.org (planning#53, 2026-11-30): the data's IRIs are `https://w3id.org/lod-am/id/…`; the graph
   names (`…/graph/knowledge-graph`, `…/graph/published`) stay on `lod-am.net` (owner, 2026-11-27). Nothing to change on
   the server: the next knowledge-graph update and the next release replace both graphs.
