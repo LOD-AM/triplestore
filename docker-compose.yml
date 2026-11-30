@@ -14,7 +14,7 @@ x-logging: &logging
 services:
   fuseki:
     # Pinned: update via Dependabot PRs. Version = Apache Jena Fuseki version.
-    image: secoresearch/fuseki:6.2.0
+    image: secoresearch/fuseki:6.3.0
     container_name: lod-am-fuseki
     restart: unless-stopped
     logging: *logging
