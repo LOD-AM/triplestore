@@ -62,7 +62,7 @@ running server are only verified once the owner has deployed them
 - Config is bind-mounted and edited by hand (env-var config doesn't work with the
   bind-mount permissions). Container runs as UID 9008 (group 0, plus group 9008 via `group_add`).
   `fuseki-data/` belongs to 9008; `fuseki-config/` belongs to the checkout user, group 9008, mode 2775:
-  Fuseki 6.2.0 refuses to start unless it can write there, and git must be able to replace files in it.
+  Fuseki (since 6.2.0) refuses to start unless it can write there, and git must be able to replace files in it.
 - Don't enable reasoning: the knowledge graph is modelled for no inference.
 - The `data` endpoint allows writes. Any change that could expose it publicly
   needs explicit owner approval.
@@ -70,8 +70,9 @@ running server are only verified once the owner has deployed them
 - Images are pinned. Version bumps come as Dependabot PRs: check the Jena
   release notes (TDB1 is still used) and let CI pass before merging.
 
-## Where to resume (state 2026-11-26)
-- **Live on the server (verified by the owner):** Fuseki 6.2.0 with the secured `shiro.ini` (#3), query
+## Where to resume (state 2026-11-30)
+- **Live on the server (verified by the owner):** Fuseki 6.3.0 with SERVICE off (planning#36, 2026-11-30: smoke test on the
+  server and `--public` passed, SERVICE 422) and the secured `shiro.ini` (#3), query
   timeout `10000,120000` (planning#30), Lucene label index (planning#31; #12), `fuseki-config/` owned by the
   owner's user with group 9008 + `group_add` (#13). **Named graphs + union default graph** (planning#7, #16):
   `…/graph/knowledge-graph` 339 triples (knowledge-graph `2f7bcdb`, `data/` only, by `update_kg.sh`), `…/graph/published`
@@ -103,9 +104,6 @@ running server are only verified once the owner has deployed them
   Fuseki log (LOD-AM/website#57). Since 2026-11-26 the proxy passes only the query endpoints (see the top;
   `scripts/smoke_test.sh --public`); no rate limit (owner, planning#36).
 - Dependabot PRs: check the Jena release notes (TDB1) and let CI pass.
-- Fuseki 6.3.0 + SERVICE off (planning#36, 2026-11-30): tested with the 6.3.0 jar and this assembler (smoke test, timeout,
-  422 for SERVICE). Live only once the owner has run `sudo docker compose up -d --force-recreate fuseki`; then
-  `scripts/smoke_test.sh` on the server and `--public` (SERVICE: 422; before, the live 6.2.0 answered 502).
 - Base IRI on w3id.org (planning#53, 2026-11-30): the data's IRIs are `https://w3id.org/lod-am/id/…`; the graph
   names (`…/graph/knowledge-graph`, `…/graph/published`) stay on `lod-am.net` (owner, 2026-11-27). Nothing to change on
   the server: the next knowledge-graph update and the next release replace both graphs.
