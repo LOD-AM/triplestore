@@ -104,6 +104,11 @@ jobs:
       - name: Knowledge-graph update (update_kg.sh)
         run: LODAM_TEST=1 scripts/test_update_kg.sh knowledge-graph
 
+      # planning#52: LOD-AM/analyses runs/ into its graph, with the result files from the run tags; a local
+      # stand-in repository, checks and raw files replace GitHub
+      - name: Analyses update (update_analyses.sh)
+        run: LODAM_TEST=1 scripts/test_update_analyses.sh
+
       - name: Webhook receiver
         run: bash deploy/test_webhook.sh
 

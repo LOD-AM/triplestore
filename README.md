@@ -317,6 +317,26 @@ The pipeline's `KG_COMMIT` (shapes and vocabularies of a release) stays a delibe
 LOD-AM/pipeline. So for a while the graph can be newer than the knowledge-graph commit a release was
 checked against.
 
+## Analyses (LOD-AM/planning#52)
+`scripts/update_analyses.sh` keeps `https://lod-am.net/graph/analyses` at LOD-AM/analyses `main`: the run
+records in `runs/` (PROV-O, one per published run of a statistical analysis), daily at 05:27
+(`lodam-update-analyses.timer`). It is the same script as the knowledge-graph update
+(`scripts/update_from_github.sh`, steps above), with `runs/` instead of `data/`, and one more check:
+
+- **Result files:** every file a run names as its result (`prov:generated`, a file of LOD-AM/analyses at
+  the run's tag `run-<uuid>`) is fetched from that tag (`scripts/fetch_run_results.py`, from
+  raw.githubusercontent.com) into `releases/analyses/live/results/`. A tag is fixed, so the file is the one
+  the run committed. If one can't be fetched (for example a tag that was never pushed), nothing is loaded
+  and the failure is mailed. The files go to the website with the graph (LOD-AM/planning#52).
+
+| | |
+|---|---|
+| Update now | `sudo systemctl start --no-block lodam-update-analyses` |
+| Load even if already live | `sudo scripts/update_analyses.sh --force` |
+| Back to the previous one | `sudo scripts/update_analyses.sh --rollback` |
+| Log | `sudo journalctl -u lodam-update-analyses -e` |
+| Which commit is live | `cat releases/analyses/live/commit`, or `SELECT ?p ?o WHERE { <https://lod-am.net/graph/analyses> ?p ?o }` |
+
 ## Alerts (LOD-AM/planning#34)
 A failed run mails the owner: `lodam-update-published.service` (a rejected release, a failed load,
 reindex, smoke test or hand-over to the website), `lodam-update-kg.service` (failed checks of a new
