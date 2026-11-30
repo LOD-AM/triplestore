@@ -121,10 +121,12 @@ jobs:
       # planning#30: 10 s to the first result. A cross join over all triples
       # takes far longer, so it must be cut off with 503 after about 10 s.
       - name: A slow query is stopped by the timeout
+        # Four-way cross join: about 343^4 (1.4e10) rows on the knowledge-graph data, far beyond 10 s on
+        # any runner. A three-way join (4e7 rows) once finished in just 10 s with 200 (triplestore#28).
         run: |
           start=$(date +%s)
           code=$(curl -s -o /tmp/slow.txt -w '%{http_code}' --max-time 90 -G -H 'Accept: text/csv' \
-            --data-urlencode 'query=SELECT (COUNT(*) AS ?n) WHERE { ?a ?b ?c . ?d ?e ?f . ?g ?h ?i }' \
+            --data-urlencode 'query=SELECT (COUNT(*) AS ?n) WHERE { ?a ?b ?c . ?d ?e ?f . ?g ?h ?i . ?j ?k ?l }' \
             http://localhost:3030/LOD-AM/sparql || true)
           took=$(( $(date +%s) - start ))
           echo "http $code after ${took}s: $(head -c 100 /tmp/slow.txt)"
