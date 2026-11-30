@@ -1,0 +1,13 @@
+# Daily check for a new LOD-AM/analyses main (LOD-AM/planning#52): a merged run is live by the next day.
+# 05:27, after the knowledge-graph update (05:17) and before the release fallback (05:47); all three
+# share a lock, so they never reindex at the same time. Unchanged runs/ costs one git fetch.
+[Unit]
+Description=Daily LOD-AM analyses update (planning#52)
+
+[Timer]
+OnCalendar=*-*-* 05:27
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

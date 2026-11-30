@@ -1,0 +1,17 @@
+# Load LOD-AM/analyses main (runs/, with the result files the runs name) into
+# <https://lod-am.net/graph/analyses> when it changed and its checks passed (LOD-AM/planning#52).
+# Started by lodam-update-analyses.timer, or by hand:
+#   sudo systemctl start --no-block lodam-update-analyses
+# Installed by deploy/install.sh, which fills in @DIR@. Logs: sudo journalctl -u lodam-update-analyses
+[Unit]
+Description=LOD-AM: load analyses main (run records) into <https://lod-am.net/graph/analyses> (planning#52)
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+# A failed run (failed checks, a parse error, a missing result file, a failed load) mails the owner
+OnFailure=lodam-alert@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=@DIR@/scripts/update_analyses.sh
+TimeoutStartSec=1h
