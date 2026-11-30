@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Check a running LOD-AM Fuseki: health, public query, write protection, triples, text search.
+# Check a running LOD-AM Fuseki: health, public query, write protection, SERVICE off, triples, text search.
 # Safe on production: it never writes. The write probe sends invalid Turtle,
 # so even an unprotected server rejects it (400) without storing anything.
 #
@@ -22,6 +22,10 @@ esac
 fail=0
 
 code() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
+# SERVICE is switched off (assembler.ttl, arq:httpServiceAllowed): Fuseki answers 422 without
+# fetching anything. The probe names a host that can't exist (.invalid), so even a server with
+# SERVICE still on would fetch nothing.
+service_q='SELECT * WHERE { SERVICE <http://smoke-test.example.invalid/sparql> { ?s ?p ?o } }'
 check() { # name expected actual
   if [ "$3" = "$2" ]; then echo "ok   $1 ($3)"; else echo "FAIL $1: expected $2, got $3"; fail=1; fi
 }
@@ -30,6 +34,7 @@ if [ -n "$public" ]; then
   check "public query GET /LOD-AM/sparql" 200 "$(code -G --data-urlencode 'query=ASK {}' "$public/LOD-AM/sparql")"
   check "public query POST /LOD-AM/sparql" 200 "$(code --data-urlencode 'query=ASK {}' "$public/LOD-AM/sparql")"
   check "public query GET /LOD-AM/query" 200 "$(code -G --data-urlencode 'query=ASK {}' "$public/LOD-AM/query")"
+  check "public SERVICE query is refused" 422 "$(code --data-urlencode "query=$service_q" "$public/LOD-AM/sparql")"
   check "CORS preflight from https://lod-am.net" 200 \
     "$(code -X OPTIONS -H 'Origin: https://lod-am.net' -H 'Access-Control-Request-Method: POST' "$public/LOD-AM/sparql")"
   for p in /LOD-AM/data /LOD-AM '/$/datasets' '/$/ping' / '/LOD-AM/sparql/../data'; do
@@ -43,6 +48,7 @@ fi
 
 check "health /\$/ping" 200 "$(code "$URL/\$/ping")"
 check "public query /LOD-AM/sparql" 200 "$(code -G --data-urlencode 'query=ASK {}' "$URL/LOD-AM/sparql")"
+check "SERVICE query is refused" 422 "$(code --data-urlencode "query=$service_q" "$URL/LOD-AM/sparql")"
 check "anonymous write /LOD-AM/data is refused" 401 \
   "$(code -X POST -H 'Content-Type: text/turtle' --data-binary 'invalid turtle !!!' "$URL/LOD-AM/data?graph=urn:lod-am:smoke-test")"
 check "anonymous write /LOD-AM is refused" 401 \

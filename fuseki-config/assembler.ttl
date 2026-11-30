@@ -20,13 +20,17 @@ text:TextIndexLucene  rdfs:subClassOf  text:TextIndex .
 # Query timeout (LOD-AM/planning#30): 10 s to the first result, 120 s overall.
 # It must sit on the dataset the service uses: Fuseki 6.2.0 as the image starts
 # it reads neither the image's $FUSEKI_BASE/config.ttl (so its QUERY_TIMEOUT
-# variable has no effect) nor ja:context on the fuseki:Service.
+# variable has no effect) nor ja:context on the fuseki:Service (still so in 6.3.0).
 # After the first limit the client gets 503; after the second, results already
 # streamed end with a "Query cancelled due to timeout" note.
+# SERVICE off (owner, 2026-11-30, LOD-AM/planning#36): on a public endpoint it would let anyone
+# make the server fetch any URL, also inside the home network. Fuseki then answers 422
+# ("SERVICE execution disabled"). From Jena 6.3.0; Jena 7 will make it the default.
 :text a text:TextDataset ;
     text:dataset :tdb ;
     text:index   :lucene ;
-    ja:context [ ja:cxtName "arq:queryTimeout" ; ja:cxtValue "10000,120000" ] .
+    ja:context [ ja:cxtName "arq:queryTimeout" ; ja:cxtValue "10000,120000" ] ,
+               [ ja:cxtName "arq:httpServiceAllowed" ; ja:cxtValue false ] .
 
 # Named graphs only (owner, 2026-11-22, LOD-AM/planning#7): the knowledge-graph data in
 # <https://lod-am.net/graph/knowledge-graph>, the released publications in
