@@ -60,7 +60,7 @@ upd && grep -q "already live" "$T/out" || fail "2: examples-only commit not skip
 echo "ok 2 same data/ and an examples-only commit: nothing to do"
 
 # 3. checks running / failed
-printf '\n<https://lod-am.net/id/test_kg> <http://www.w3.org/2000/01/rdf-schema#label> "Kgtestlabel"@en .\n' >> "${dfiles[0]}"
+printf '\n<https://w3id.org/lod-am/id/test_kg> <http://www.w3.org/2000/01/rdf-schema#label> "Kgtestlabel"@en .\n' >> "${dfiles[0]}"
 c3=$(gc new-triple); checks "$c3" in_progress null
 upd && grep -q "checks not finished" "$T/out" || fail "3: running checks not waited for"
 checks "$c3" completed '"failure"'
