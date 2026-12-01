@@ -81,7 +81,11 @@ upd && grep -q "already live" "$T/out" || fail "2: same runs/ not skipped"
 [ "$(published)" = 2 ] || fail "2: unchanged runs/ must still retry the hand-over ($(published))"
 echo "more" >> "$T/work/README.md"; c2=$(gc readme-only); checks "$c2" completed '"success"'
 upd && grep -q "already live" "$T/out" || fail "2: README-only commit not skipped"
-echo "ok 2 same runs/ and a commit outside runs/: nothing to do"
+rm "$T/releases/live/manifest.json"   # live/ as the first version of the loader left it (no manifest)
+upd || fail "2: reload without a manifest"
+! grep -q "already live" "$T/out" && [ -f "$T/releases/live/manifest.json" ] && [ "$(gcount)" = "$n1" ] \
+  || fail "2: a live/ without manifest.json must be loaded again"
+echo "ok 2 same runs/ and a commit outside runs/: nothing to do; a live/ without its manifest is loaded again"
 
 # 3. a run whose result file isn't there (tag never pushed)
 run_ttl "$U2" "Testrun two" > "$T/work/runs/test-$U2.ttl"; c3=$(gc no-tag); checks "$c3" completed '"success"'
@@ -96,12 +100,13 @@ grep -q "checks failed: r" "$T/out" && [ "$(gcount)" = "$n1" ] || fail "4: messa
 echo "ok 4 checks failed: FAIL, graph unchanged"
 
 # 5. a new run, then rollback
+live_before=$(cat "$T/releases/live/commit")   # c2 since the reload in 2 (same runs/ as c1)
 run_ttl "$U3" "Testrun three" > "$T/work/runs/test-$U3.ttl"; result "$U3"; c5=$(gc two-more); checks "$c5" completed '"success"'
 upd || fail "5: new runs"
-[ "$(gcount)" = "$((n1 + 6))" ] && [ "$(cat "$T/releases/previous/commit")" = "$c1" ] || fail "5: new runs ($(gcount))"
+[ "$(gcount)" = "$((n1 + 6))" ] && [ "$(cat "$T/releases/previous/commit")" = "$live_before" ] || fail "5: new runs ($(gcount))"
 [ -s "$T/releases/live/results/run-$U3/results/test/summary.csv" ] || fail "5: new result file not in live/"
 upd --rollback || fail "5: rollback"
-[ "$(gcount)" = "$n1" ] && [ "$(cat "$T/releases/live/commit")" = "$c1" ] || fail "5: rollback ($(gcount))"
+[ "$(gcount)" = "$n1" ] && [ "$(cat "$T/releases/live/commit")" = "$live_before" ] || fail "5: rollback ($(gcount))"
 [ ! -e "$T/releases/live/results/run-$U3" ] || fail "5: rollback kept the newer result files in live/"
 grep -q "test-$U3" "$T/releases/live/manifest.json" && fail "5: rollback kept the newer run in live/manifest.json"
 echo "ok 5 new runs replace the graph; --rollback brings the previous one back, with its result files"

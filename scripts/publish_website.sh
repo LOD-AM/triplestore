@@ -30,6 +30,7 @@ BRANCH=data-release
 W=$R/website                     # a checkout of the website, used only by this script
 [ -f "$LIVE/manifest.json" ] || { log "no live release yet; nothing to hand over"; exit 0; }
 has_runs=false; [ -f "$A/manifest.json" ] && has_runs=true
+$has_runs || log "no live analysis runs ($A/manifest.json is missing): only the release's publications"
 
 if [[ $REPO == *:* && $REPO != /* ]]; then   # SSH remote: only this key, only GitHub's pinned host key
   export GIT_SSH_COMMAND="ssh -i ${LODAM_WEBSITE_SSH_KEY:-/root/.ssh/lodam-website} -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$ROOT/deploy/github_known_hosts"
@@ -52,7 +53,7 @@ PY
 )
 sha=$(sha256sum "$LIVE/manifest.json" | cut -c1-12)
 # The live runs, as their manifest lists them (checked the same way)
-runs=""
+runs=""; runs_commit=""
 if $has_runs; then
   runs=$(python3 - "$A" <<'PY'
 import hashlib, json, re, sys
@@ -93,10 +94,10 @@ g add -A data   # staged, so new and removed files count in the comparisons (onl
 paths=(data/published data/analyses)
 
 if g diff --cached --quiet origin/main -- "${paths[@]}"; then
-  log "the website's main already has release $sha and these runs; nothing to do"; exit 0
+  log "the website's main already has release $sha${runs_commit:+ and the runs of analyses $runs_commit}; nothing to do"; exit 0
 fi
 if $has_branch && g diff --cached --quiet "origin/$BRANCH" -- "${paths[@]}"; then
-  log "release $sha and these runs are already on the branch $BRANCH (pull request waiting for the owner); nothing to do"; exit 0
+  log "release $sha${runs_commit:+ and the runs of analyses $runs_commit} are already on the branch $BRANCH (pull request waiting for the owner); nothing to do"; exit 0
 fi
 cp "$LIVE/manifest.json" "$W/data/release-manifest.json"
 g add data/release-manifest.json
