@@ -113,7 +113,9 @@ tree=$(git -C "$G" rev-parse "origin/main:$DIR")
 short=${commit:0:7}
 
 # 2. changed?
-if [ "$MODE" != --force ] && [ "$(cat "$K/live/tree" 2> /dev/null)" = "$tree" ]; then
+# analyses: a live/ without manifest.json (loaded before the website hand-over existed) is loaded again
+if [ "$MODE" != --force ] && [ "$(cat "$K/live/tree" 2> /dev/null)" = "$tree" ] \
+   && { [ "$SOURCE" != analyses ] || [ -f "$K/live/manifest.json" ]; }; then
   log "$DIR/ of $SOURCE $short is already live; nothing to load"; website; exit
 fi
 
