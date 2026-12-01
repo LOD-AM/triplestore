@@ -327,7 +327,12 @@ records in `runs/` (PROV-O, one per published run of a statistical analysis), da
   the run's tag `run-<uuid>`) is fetched from that tag (`scripts/fetch_run_results.py`, from
   raw.githubusercontent.com) into `releases/analyses/live/results/`. A tag is fixed, so the file is the one
   the run committed. If one can't be fetched (for example a tag that was never pushed), nothing is loaded
-  and the failure is mailed. The files go to the website with the graph (LOD-AM/planning#52).
+  and the failure is mailed.
+- **Website:** `releases/analyses/live/` keeps `runs/`, `results/` and a `manifest.json` (the commit and every
+  file with its sha256). After each load (and on each daily run, so a failed hand-over is retried)
+  `scripts/publish_website.sh` puts them under `data/analyses/` on the website's branch `data-release`, next
+  to the release's publications; the website's workflow checks them against that manifest and names the runs
+  in the "Data release" pull request (LOD-AM/planning#52). A `--rollback` hands the previous runs over.
 
 | | |
 |---|---|

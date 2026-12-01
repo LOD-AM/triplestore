@@ -34,7 +34,8 @@ Public name `triple.lod-am.net`, behind the owner's Nginx Proxy Manager. Queryin
   commit's GitHub checks passed; one PUT, reindex, smoke test, put back on failure; `--rollback`. Shares the lock with
   `update_published.sh` (waits). `scripts/update_analyses.sh` (planning#52): the same for LOD-AM/analyses `runs/` into
   `…/graph/analyses`, 05:27, plus the result files the runs name, fetched from their run tags
-  (`fetch_run_results.py`; one missing rejects the update). Both are wrappers of `scripts/update_from_github.sh`.
+  (`fetch_run_results.py`; one missing rejects the update), then hands `live/` (runs, results, `manifest.json`) to the
+  website with `publish_website.sh` (`data/analyses/`). Both are wrappers of `scripts/update_from_github.sh`.
   `deploy/alert.sh` + `lodam-alert@.service` (planning#34): `OnFailure=` of every unit mails the owner (curl SMTP; LODAM_ALERT_* or Watchtower's settings); identical copy in LOD-AM/pipeline
 - `scripts/load.sh`: load Turtle into a named graph via the Graph Store (by hand); `scripts/smoke_test.sh`: health, public query, write protection,
   text search (never writes); `scripts/reindex.sh`: rebuild the text index (stops Fuseki briefly). Needed after

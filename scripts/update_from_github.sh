@@ -22,7 +22,9 @@
 #   5. load in ONE Graph Store PUT (one transaction), then the graph must hold exactly the parsed
 #      distinct triples; then reindex and smoke test. Any failure puts the graph back as it was
 #      before (a copy taken just before the PUT, so this also covers the first run)
-#   6. releases/<source>/live/ = the loaded graph (and the result files), previous/ = the one before
+#   6. releases/<source>/live/ = the loaded graph, previous/ = the one before. analyses: live/ also keeps
+#      runs/, results/ and a manifest.json (commit, every file with its sha256), and the website gets them
+#      (scripts/publish_website.sh, LOD-AM/planning#52); a failure there is mailed, the graph stays live
 # knowledge-graph: only data/ goes in (owner, 2026-11-22: examples/ stays out of the public graph).
 # Shares the lock with scripts/update_published.sh (both reindex, which stops Fuseki): this
 # script waits for a running update instead of skipping.
@@ -85,13 +87,18 @@ load() { # file.nt expected: one PUT, count, reindex, smoke test; put back on fa
   rm -f "$K/before.nt"
 }
 distinct() { sort -u "$1" | grep -c .; }
+website() { # analyses: the website follows the live runs; a failure there leaves the triplestore as it is
+  [ "$SOURCE" = analyses ] || return 0
+  "${LODAM_PUBLISH_WEBSITE:-scripts/publish_website.sh}" 9>&- && return 0
+  log "FAIL: the triplestore is up to date, but handing the runs to the website failed (retried on the next run)"; return 1
+}
 
 mkdir -p "$K"
 if [ "$MODE" = --rollback ]; then
   [ -f "$K/previous/graph.nt" ] || { log "FAIL: no previous graph in $K/previous/"; exit 1; }
   load "$K/previous/graph.nt" "$(distinct "$K/previous/graph.nt")"
   rm -rf "$K/rollback-tmp"; mv "$K/live" "$K/rollback-tmp"; mv "$K/previous" "$K/live"; mv "$K/rollback-tmp" "$K/previous"
-  log "rolled back: live is $SOURCE $(cat "$K/live/commit"), the undone one is in previous/"; exit 0
+  log "rolled back: live is $SOURCE $(cat "$K/live/commit"), the undone one is in previous/"; website; exit
 fi
 [ "$MODE" = update ] || [ "$MODE" = --force ] || { sed -n '2,13p' "$0"; exit 2; }
 
@@ -107,7 +114,7 @@ short=${commit:0:7}
 
 # 2. changed?
 if [ "$MODE" != --force ] && [ "$(cat "$K/live/tree" 2> /dev/null)" = "$tree" ]; then
-  log "$DIR/ of $SOURCE $short is already live; nothing to do"; exit 0
+  log "$DIR/ of $SOURCE $short is already live; nothing to load"; website; exit
 fi
 
 # 3. gate: the commit's checks on GitHub
@@ -158,7 +165,26 @@ load "$K/incoming/graph.nt" "$expected"
 
 # 6. promote
 echo "$commit" > "$K/incoming/commit"; echo "$tree" > "$K/incoming/tree"
-rm -rf "${K:?}/incoming/$DIR" "$K/incoming/data.nt" "$K/incoming/riot.out" "$K/incoming/riot.err" "$K/previous"
+rm -f "$K/incoming/data.nt" "$K/incoming/riot.out" "$K/incoming/riot.err"
+if [ "$SOURCE" = analyses ]; then
+  # runs/ and results/ stay, with a manifest of what is live, for the website (scripts/publish_website.sh)
+  python3 - "$K/incoming" "$commit" "$now" <<'PY'
+import hashlib, json, sys
+from pathlib import Path
+d, commit, loaded = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+# the run records (runs/**/*.ttl; not runs/README.md) and the result files
+files = sorted([p for p in (d / "runs").rglob("*.ttl") if p.is_file()]
+               + ([p for p in (d / "results").rglob("*") if p.is_file()] if (d / "results").is_dir() else []))
+(d / "manifest.json").write_text(json.dumps({
+    "source": "LOD-AM/analyses", "commit": commit, "loaded": loaded, "graph": "https://lod-am.net/graph/analyses",
+    "files": [{"file": str(p.relative_to(d)), "sha256": hashlib.sha256(p.read_bytes()).hexdigest()} for p in files],
+}, indent=1) + "\n", encoding="utf-8")
+PY
+else
+  rm -rf "${K:?}/incoming/$DIR"
+fi
+rm -rf "$K/previous"
 [ -d "$K/live" ] && mv "$K/live" "$K/previous"
 mv "$K/incoming" "$K/live"
 log "$SOURCE $short is live in <$GRAPH> ($expected triples)"
+website

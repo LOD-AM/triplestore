@@ -68,3 +68,33 @@ live a c; echo tampered >> "$T/releases/live/published/c.ttl"
 ! run && grep -q "differs from the live manifest" "$T/out" && [ "$(git -C "$T/website.git" rev-parse data-release)" = "$c2" ] \
   || fail "5: a file that differs from the manifest must stop the hand-over"
 echo "ok   5 file differs from the manifest: refused, nothing pushed"
+
+# The analysis runs (LOD-AM/planning#52), as scripts/update_analyses.sh leaves them in releases/analyses/live/
+U=11111111-1111-4111-8111-111111111111
+runs() { # run ids...: live runs with one result file each, and their manifest
+  rm -rf "$T/releases/analyses/live"; mkdir -p "$T/releases/analyses/live/runs"
+  for u in "$@"; do
+    echo "<urn:run:$u> <urn:p> \"run\" ." > "$T/releases/analyses/live/runs/r-$u.ttl"
+    mkdir -p "$T/releases/analyses/live/results/run-$u/results/x"; echo "a,b" > "$T/releases/analyses/live/results/run-$u/results/x/summary.csv"
+  done
+  python3 - "$T/releases/analyses/live" <<'PY'
+import hashlib, json, sys
+from pathlib import Path
+d = Path(sys.argv[1])
+files = sorted(p for sub in ("runs", "results") for p in (d / sub).rglob("*") if p.is_file())
+(d / "manifest.json").write_text(json.dumps({"source": "LOD-AM/analyses", "commit": "c" * 40, "files":
+    [{"file": str(p.relative_to(d)), "sha256": hashlib.sha256(p.read_bytes()).hexdigest()} for p in files]}))
+PY
+}
+live a b   # the release main already has (test 4): only the runs are new
+runs "$U"; run || fail "6: hand-over with runs"
+[ "$(files data-release)" = "data/analyses/manifest.json data/analyses/results/run-$U/results/x/summary.csv data/analyses/runs/r-$U.ttl data/published/a.ttl data/published/b.ttl data/release-manifest.json data/vocab/topics.ttl " ] \
+  || fail "6: branch content: $(files data-release)"
+grep -q "runs of analyses ccccccc" "$T/out" || fail "6: log does not name the runs"
+echo "ok   6 the live runs go to data/analyses/ (runs, results, manifest), also when only they changed"
+
+c6=$(git -C "$T/website.git" rev-parse data-release)
+echo tampered >> "$T/releases/analyses/live/runs/r-$U.ttl"
+! run && grep -q "differs from the live analyses manifest" "$T/out" && [ "$(git -C "$T/website.git" rev-parse data-release)" = "$c6" ] \
+  || fail "7: a run file that differs from its manifest must stop the hand-over"
+echo "ok   7 run file differs from its manifest: refused, nothing pushed"
